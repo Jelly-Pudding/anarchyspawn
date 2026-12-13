@@ -4,6 +4,9 @@ spawn-radius: 300
 # Maximum number of attempts to find a safe spawn location
 max-spawn-attempts: 75
 
+# Spots above this height are only used when nothing lower is found
+max-spawn-y: 120
+
 # Cooldown in seconds for using the /spawn command
 spawn-cooldown: 5
 
