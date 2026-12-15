@@ -28,10 +28,11 @@ public class SpawnManager {
 
     public void loadConfig() {
         FileConfiguration config = plugin.getConfig();
-        spawnRadius = config.getInt("spawn-radius", 300);
-        maxAttempts = config.getInt("max-spawn-attempts", 75);
+        // A radius under one chunk leaves no column to pick and the search needs one attempt at least.
+        spawnRadius = atLeast("spawn-radius", config.getInt("spawn-radius", 300), 16);
+        maxAttempts = atLeast("max-spawn-attempts", config.getInt("max-spawn-attempts", 75), 1);
         maxSpawnY = config.getInt("max-spawn-y", 120);
-        spawnCooldown = config.getInt("spawn-cooldown", 5);
+        spawnCooldown = atLeast("spawn-cooldown", config.getInt("spawn-cooldown", 5), 0);
 
         unsafeBlocks.clear();
         List<String> unsafeBlocksList = config.getStringList("unsafe-blocks");
@@ -50,17 +51,16 @@ public class SpawnManager {
         Terrain terrain = null;
 
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
-            int x;
-            int z;
             if (attempt % CANDIDATES_PER_CHUNK == 0) {
-                x = random.nextInt(spawnRadius * 2) - spawnRadius;
-                z = random.nextInt(spawnRadius * 2) - spawnRadius;
-                terrain = new Terrain(world, unsafeBlocks, x >> 4, z >> 4);
-            } else {
-                x = terrain.originX() + random.nextInt(16);
-                z = terrain.originZ() + random.nextInt(16);
-                if (!isWithinRadius(x) || !isWithinRadius(z)) continue;
+                int chunkX = (random.nextInt(spawnRadius * 2) - spawnRadius) >> 4;
+                int chunkZ = (random.nextInt(spawnRadius * 2) - spawnRadius) >> 4;
+                terrain = new Terrain(world, unsafeBlocks, chunkX, chunkZ);
             }
+
+            // Never a column on the chunk's edge. What lies beside one is in the next chunk and goes unchecked.
+            int x = terrain.originX() + 1 + random.nextInt(14);
+            int z = terrain.originZ() + 1 + random.nextInt(14);
+            if (!isWithinRadius(x) || !isWithinRadius(z)) continue;
 
             int y = terrain.groundY(x, z);
             int safetyScore = calculateSafetyScore(world, terrain, x, y, z);
@@ -73,14 +73,14 @@ public class SpawnManager {
             }
         }
 
-        if (bestLocation == null) {
-            int x = random.nextInt(spawnRadius * 2) - spawnRadius;
-            int z = random.nextInt(spawnRadius * 2) - spawnRadius;
-            bestLocation = new Location(world, x + 0.5, world.getMaxHeight() - 2, z + 0.5);
-            plugin.getLogger().warning("Falling back to emergency spawn location at build height");
-        }
+        // Null when every candidate fell outside the radius. The world's own spawn point is the answer left.
+        return bestLocation != null ? bestLocation : world.getSpawnLocation();
+    }
 
-        return bestLocation;
+    private int atLeast(String key, int value, int minimum) {
+        if (value >= minimum) return value;
+        plugin.getLogger().warning(key + " is " + value + " in the config. Using " + minimum + ".");
+        return minimum;
     }
 
     private boolean isWithinRadius(int coordinate) {

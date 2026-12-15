@@ -7,7 +7,7 @@ import org.bukkit.World;
 import java.util.ArrayDeque;
 import java.util.Set;
 
-// Surface of a single chunk. Nothing here reads outside that chunk which keeps a search to one chunk load.
+// Surface of a single chunk. Nothing here reads outside that chunk and that keeps it to one chunk load.
 final class Terrain {
 
     private static final int SIZE = 16;
